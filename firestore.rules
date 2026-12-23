@@ -1,0 +1,270 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isHttpsUrlOrEmpty(val) {
+      return val is string && val.size() <= 500 && (val.size() == 0 || val.matches('^https://.+'));
+    }
+
+    function isValidHttpsUrl(val) {
+      return val is string && val.size() >= 10 && val.size() <= 500 && val.matches('^https://.+');
+    }
+
+    function isBootstrapAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'jinarulsk493@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() ||
+             (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidAdminRole(data, adminId) {
+      return data.adminId is string && data.adminId == adminId &&
+             data.role == 'ADMIN' &&
+             data.label is string && data.label.size() >= 1 && data.label.size() <= 80 &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidAdminPasscode(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.saltHex is string && data.saltHex.size() == 32 && data.saltHex.matches('^[0-9a-f]+$') &&
+             data.hashHex is string && data.hashHex.size() == 64 && data.hashHex.matches('^[0-9a-f]+$') &&
+             data.iterations is int && data.iterations >= 100000 && data.iterations <= 500000 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMovie(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.description is string && data.description.size() >= 1 && data.description.size() <= 1200 &&
+             data.releaseYear is int && data.releaseYear >= 1900 && data.releaseYear <= 2100 &&
+             data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 600 &&
+             data.genre is string && data.genre.size() >= 1 && data.genre.size() <= 40 &&
+             data.language is string && data.language.size() >= 1 && data.language.size() <= 40 &&
+             data.rating is number && data.rating >= 0 && data.rating <= 10 &&
+             data.contentType in ['MOVIE', 'SERIES'] &&
+             data.categories is list && data.categories.size() <= 10 &&
+             (data.categories.size() == 0 || data.categories[0] is string) &&
+             (!('posterUrl' in data) || isHttpsUrlOrEmpty(data.posterUrl)) &&
+             (!('backdropUrl' in data) || isHttpsUrlOrEmpty(data.backdropUrl)) &&
+             data.posterPreset in ['hero_solaris', 'poster_noir', 'poster_epic', 'poster_romance'] &&
+             isValidHttpsUrl(data.streamUrl) &&
+             (!('trailerUrl' in data) || isHttpsUrlOrEmpty(data.trailerUrl)) &&
+             (!('subtitleUrl' in data) || isHttpsUrlOrEmpty(data.subtitleUrl)) &&
+             (!('url360p' in data) || isHttpsUrlOrEmpty(data.url360p)) &&
+             (!('url480p' in data) || isHttpsUrlOrEmpty(data.url480p)) &&
+             (!('url720p' in data) || isHttpsUrlOrEmpty(data.url720p)) &&
+             (!('url1080p' in data) || isHttpsUrlOrEmpty(data.url1080p)) &&
+             data.audioTracks is list && data.audioTracks.size() <= 8 &&
+             (data.audioTracks.size() == 0 || data.audioTracks[0] is string) &&
+             data.available is bool &&
+             data.featured is bool &&
+             data.seasonsCount is int && data.seasonsCount >= 0 && data.seasonsCount <= 50 &&
+             data.episodesCount is int && data.episodesCount >= 0 && data.episodesCount <= 500 &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCategory(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 60 &&
+             data.slug.matches('^[a-z0-9_\\-]+$') &&
+             data.displayOrder is int && data.displayOrder >= 0 && data.displayOrder <= 100 &&
+             data.active is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWatchlistItem(data, userId, movieId) {
+      return data.userId is string && data.userId == userId &&
+             data.movieId is string && data.movieId == movieId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.favorite is bool &&
+             data.savedAt is timestamp && data.savedAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWatchHistoryItem(data, userId, movieId) {
+      return data.userId is string && data.userId == userId &&
+             data.movieId is string && data.movieId == movieId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.positionMs is int && data.positionMs >= 0 &&
+             data.durationMs is int && data.durationMs >= 0 &&
+             data.episodeNumber is int && data.episodeNumber >= 1 && data.episodeNumber <= 500 &&
+             data.watchedAt is timestamp && data.watchedAt <= request.time;
+    }
+
+    // --- Public Movies & Web Series Catalog (Admin-only writes) ---
+    match /movies/{movieId} {
+      allow get: if isValidId(movieId) && (existing().available == true || isAdmin());
+      allow list: if resource.data.available == true || isAdmin();
+
+      allow create: if isAdmin() &&
+                       isValidId(movieId) &&
+                       incoming().createdBy == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'title', 'description', 'releaseYear', 'durationMinutes', 'genre',
+                         'language', 'rating', 'contentType', 'categories', 'posterPreset',
+                         'streamUrl', 'audioTracks', 'available', 'featured', 'seasonsCount',
+                         'episodesCount', 'createdBy', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'title', 'description', 'releaseYear', 'durationMinutes', 'genre',
+                         'language', 'rating', 'contentType', 'categories', 'posterUrl',
+                         'backdropUrl', 'posterPreset', 'streamUrl', 'trailerUrl', 'subtitleUrl',
+                         'url360p', 'url480p', 'url720p', 'url1080p', 'audioTracks', 'available',
+                         'featured', 'seasonsCount', 'episodesCount', 'createdBy', 'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       isValidMovie(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(movieId) &&
+                       isValidMovie(incoming()) &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title', 'description', 'releaseYear', 'durationMinutes', 'genre',
+                         'language', 'rating', 'contentType', 'categories', 'posterUrl',
+                         'backdropUrl', 'posterPreset', 'streamUrl', 'trailerUrl', 'subtitleUrl',
+                         'url360p', 'url480p', 'url720p', 'url1080p', 'audioTracks', 'available',
+                         'featured', 'seasonsCount', 'episodesCount', 'updatedAt'
+                       ]);
+
+      allow delete: if isAdmin() && isValidId(movieId);
+    }
+
+    // --- Categories Shelf Configuration (Admin-only writes) ---
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId) && (existing().active == true || isAdmin());
+      allow list: if resource.data.active == true || isAdmin();
+
+      allow create: if isAdmin() &&
+                       isValidId(categoryId) &&
+                       incoming().keys().hasAll(['name', 'slug', 'displayOrder', 'active', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'slug', 'displayOrder', 'active', 'createdAt', 'updatedAt']) &&
+                       isValidCategory(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(categoryId) &&
+                       isValidCategory(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'slug', 'displayOrder', 'active', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(categoryId);
+    }
+
+    // --- Private User Watchlist & Favorites ---
+    match /users/{userId}/watchlist/{movieId} {
+      allow get: if isSignedIn() && request.auth.uid == userId && isValidId(movieId);
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(movieId) &&
+                       incoming().keys().hasAll(['userId', 'movieId', 'title', 'favorite', 'savedAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'movieId', 'title', 'favorite', 'savedAt', 'updatedAt']) &&
+                       isValidWatchlistItem(incoming(), userId, movieId);
+
+      allow update: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(movieId) &&
+                       isValidWatchlistItem(incoming(), userId, movieId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().movieId == existing().movieId &&
+                       incoming().savedAt == existing().savedAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'favorite', 'updatedAt']);
+
+      allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(movieId);
+    }
+
+    // --- Private User Watch History & Resume Positions ---
+    match /users/{userId}/history/{movieId} {
+      allow get: if isSignedIn() && request.auth.uid == userId && isValidId(movieId);
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(movieId) &&
+                       incoming().keys().hasAll(['userId', 'movieId', 'title', 'positionMs', 'durationMs', 'episodeNumber', 'watchedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'movieId', 'title', 'positionMs', 'durationMs', 'episodeNumber', 'watchedAt']) &&
+                       isValidWatchHistoryItem(incoming(), userId, movieId);
+
+      allow update: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(movieId) &&
+                       isValidWatchHistoryItem(incoming(), userId, movieId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().movieId == existing().movieId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'positionMs', 'durationMs', 'episodeNumber', 'watchedAt']);
+
+      allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(movieId);
+    }
+
+    // --- Admin-Managed Allowlist of Authorized Admin IDs ---
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() &&
+                       isValidId(adminId) &&
+                       incoming().keys().hasAll(['adminId', 'role', 'label', 'createdBy', 'createdAt']) &&
+                       incoming().keys().hasOnly(['adminId', 'role', 'label', 'createdBy', 'createdAt']) &&
+                       incoming().createdBy == request.auth.uid &&
+                       isValidAdminRole(incoming(), adminId);
+
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(adminId) && adminId != request.auth.uid;
+    }
+
+    // --- Private Admin Studio Passcode Hash (salted PBKDF2-HMAC-SHA256) ---
+    match /users/{userId}/settings/{settingId} {
+      allow get: if isSignedIn() && request.auth.uid == userId && isAdmin() && settingId == 'admin_passcode';
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isAdmin() &&
+                       settingId == 'admin_passcode' &&
+                       incoming().keys().hasAll(['userId', 'saltHex', 'hashHex', 'iterations', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'saltHex', 'hashHex', 'iterations', 'updatedAt']) &&
+                       isValidAdminPasscode(incoming(), userId);
+
+      allow update: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isAdmin() &&
+                       settingId == 'admin_passcode' &&
+                       isValidAdminPasscode(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['saltHex', 'hashHex', 'iterations', 'updatedAt']);
+
+      allow delete: if isSignedIn() && request.auth.uid == userId && isAdmin() && settingId == 'admin_passcode';
+    }
+  }
+}

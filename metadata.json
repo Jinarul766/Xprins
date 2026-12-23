@@ -1,0 +1,8 @@
+{
+  "name": "CineVault",
+  "description": "Ad-free movie and web series streaming app with adaptive HD playback, subtitles, offline watchlist, smart search, and an authenticated admin catalog manager.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

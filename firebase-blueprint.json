@@ -1,0 +1,139 @@
+{
+  "entities": {
+    "Movie": {
+      "title": "Movie",
+      "description": "Catalog movie or web series entry streaming from a legal HTTPS source.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Display title (1..120 chars)." },
+        "description": { "type": "string", "description": "Synopsis (1..1200 chars)." },
+        "releaseYear": { "type": "integer", "description": "Release year (1900..2100)." },
+        "durationMinutes": { "type": "integer", "description": "Duration in minutes (1..600)." },
+        "genre": { "type": "string", "description": "Primary genre." },
+        "language": { "type": "string", "description": "Primary language." },
+        "rating": { "type": "number", "description": "Viewer rating out of 10." },
+        "contentType": { "type": "string", "enum": ["MOVIE", "SERIES"] },
+        "categories": { "type": "array", "description": "Bounded list of up to 10 category slugs." },
+        "posterUrl": { "type": "string", "description": "Optional remote HTTPS poster URL." },
+        "backdropUrl": { "type": "string", "description": "Optional remote HTTPS backdrop URL." },
+        "posterPreset": { "type": "string", "enum": ["hero_solaris", "poster_noir", "poster_epic", "poster_romance"] },
+        "streamUrl": { "type": "string", "description": "Primary HTTPS stream URL (HLS or MP4)." },
+        "trailerUrl": { "type": "string", "description": "Optional HTTPS trailer URL." },
+        "subtitleUrl": { "type": "string", "description": "Optional HTTPS WebVTT subtitle URL." },
+        "url360p": { "type": "string", "description": "Optional HTTPS 360p stream URL." },
+        "url480p": { "type": "string", "description": "Optional HTTPS 480p stream URL." },
+        "url720p": { "type": "string", "description": "Optional HTTPS 720p stream URL." },
+        "url1080p": { "type": "string", "description": "Optional HTTPS 1080p stream URL." },
+        "audioTracks": { "type": "array", "description": "Bounded list of up to 8 audio track labels." },
+        "available": { "type": "boolean", "description": "Whether title is published and visible to viewers." },
+        "featured": { "type": "boolean", "description": "Whether title appears in the Home hero banner." },
+        "seasonsCount": { "type": "integer", "description": "Seasons count for web series." },
+        "episodesCount": { "type": "integer", "description": "Episodes count for web series." },
+        "createdBy": { "type": "string", "description": "Admin UID who created the entry." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on last update." }
+      },
+      "required": [
+        "title", "description", "releaseYear", "durationMinutes", "genre", "language",
+        "rating", "contentType", "categories", "posterPreset", "streamUrl",
+        "audioTracks", "available", "featured", "seasonsCount", "episodesCount",
+        "createdBy", "createdAt", "updatedAt"
+      ]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Home screen content shelf category managed by admins.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "slug": { "type": "string" },
+        "displayOrder": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "slug", "displayOrder", "active", "createdAt", "updatedAt"]
+    },
+    "WatchlistItem": {
+      "title": "WatchlistItem",
+      "description": "User's private synced watchlist/favorite record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "movieId": { "type": "string" },
+        "title": { "type": "string" },
+        "favorite": { "type": "boolean" },
+        "savedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "movieId", "title", "favorite", "savedAt", "updatedAt"]
+    },
+    "WatchHistoryItem": {
+      "title": "WatchHistoryItem",
+      "description": "User's private playback resume position and watch history entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "movieId": { "type": "string" },
+        "title": { "type": "string" },
+        "positionMs": { "type": "integer" },
+        "durationMs": { "type": "integer" },
+        "episodeNumber": { "type": "integer" },
+        "watchedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "movieId", "title", "positionMs", "durationMs", "episodeNumber", "watchedAt"]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Authorized admin UID document managed by verified admins.",
+      "type": "object",
+      "properties": {
+        "adminId": { "type": "string", "description": "Firebase Auth UID of the authorized admin." },
+        "role": { "type": "string", "enum": ["ADMIN"] },
+        "label": { "type": "string", "description": "Curator display label or email (1..80 chars)." },
+        "createdBy": { "type": "string", "description": "Admin UID who granted access." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." }
+      },
+      "required": ["adminId", "role", "label", "createdBy", "createdAt"]
+    },
+    "AdminPasscode": {
+      "title": "AdminPasscode",
+      "description": "Salted PBKDF2-HMAC-SHA256 passcode verifier for an authorized admin's Admin Studio lock.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the admin." },
+        "saltHex": { "type": "string", "description": "16-byte random salt encoded as 32 lowercase hex chars." },
+        "hashHex": { "type": "string", "description": "32-byte PBKDF2-HMAC-SHA256 hash encoded as 64 lowercase hex chars." },
+        "iterations": { "type": "integer", "description": "PBKDF2 iteration count (100000..500000)." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last passcode update." }
+      },
+      "required": ["userId", "saltHex", "hashHex", "iterations", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/movies/{movieId}": {
+      "schema": { "$ref": "Movie" },
+      "description": "Publicly browsable published movies/series; admin-only writes."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "Category" },
+      "description": "Publicly readable active shelves; admin-only writes."
+    },
+    "/users/{userId}/watchlist/{movieId}": {
+      "schema": { "$ref": "WatchlistItem" },
+      "description": "Private user-scoped watchlist and favorites sync."
+    },
+    "/users/{userId}/history/{movieId}": {
+      "schema": { "$ref": "WatchHistoryItem" },
+      "description": "Private user-scoped playback resume positions."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "AdminRole" },
+      "description": "Admin-managed allowlist of authorized admin UIDs."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "AdminPasscode" },
+      "description": "Private admin-only Studio passcode verifier stored at settings/admin_passcode."
+    }
+  }
+}
